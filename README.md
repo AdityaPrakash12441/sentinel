@@ -1,54 +1,164 @@
+<div align="center">
+
 # LogSentinel
 
-**LogSentinel** is an offline, batch-mode cybersecurity log analyzer for Linux OpenSSH authentication logs (`auth.log`) and nginx/Apache combined web access logs. It streams logs line-by-line, evaluates declarative MITRE ATT&CK detection rules, persists findings to SQLite, and produces triage-ready JSON, Markdown, and self-contained HTML reports alongside a local web dashboard.
+**Lightweight, Offline Security Log Analyzer & MITRE ATT&CK Triage Engine**
 
-LogSentinel is **not** a SIEM: it runs no collection agents, performs no distributed ingestion or cloud telemetry forwarding, and does not provide real-time log tailing or authentication in v1.
+[![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776AB?style=flat-square&logo=python&logoColor=white)](https://www.python.org/)
+[![FastAPI](https://img.shields.io/badge/API-FastAPI-009688?style=flat-square&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
+[![SQLite](https://img.shields.io/badge/Storage-SQLite_WAL-003B57?style=flat-square&logo=sqlite&logoColor=white)](https://www.sqlite.org/)
+[![MITRE ATT&CK](https://img.shields.io/badge/MITRE_ATT%26CK-T1110_%7C_T1190-red?style=flat-square)](https://attack.mitre.org/)
+[![Tests](https://img.shields.io/badge/Tests-90_Passed-2ea44f?style=flat-square)](#performance-benchmarks--coverage)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue?style=flat-square)](LICENSE)
+
+*Turn raw Linux `auth.log` and nginx/Apache `access.log` files into correlated, MITRE-mapped security alerts, standalone triage reports, and a local offline dashboard — with zero agents, zero Docker, and zero cloud dependencies.*
+
+[Quickstart](#-quickstart-under-5-minutes) • [Capabilities](#-core-capabilities) • [Architecture](#-how-it-works) • [Detection Logic](#-detection-rules--mitre-attck-mapping) • [Benchmarks](#-performance-benchmarks--coverage) • [Limitations](#-known-limitations)
+
+</div>
 
 ---
 
-## The Problem It Solves
+## Why LogSentinel?
 
-During incident triage or post-compromise review, responders often need to inspect raw `auth.log` and `access.log` archives locally without standing up an ELK stack or Splunk instance. LogSentinel turns raw log files into structured, MITRE-mapped alerts with raw log evidence:
+When an SSH host gets hammered or a web server starts throwing HTTP `500`s, security engineers and sysadmins often need answers from raw log archives **right now** — without standing up Elasticsearch, Splunk, or a Kubernetes cluster.
 
-- **T1110 (Brute Force — Credential Access):** Distinguishes coordinated per-IP password spraying/brute force from distributed background noise using a true sliding window, and escalates severity to `critical` when a successful authentication follows the burst.
-- **T1190 (Exploit Public-Facing Application / SQL Injection — Initial Access, OWASP A03:2021):** Normalizes URL-encoded request URIs (including double encoding) before matching declarative SQLi signatures while preserving the verbatim raw payload for triage.
+**LogSentinel** bridges the gap between brittle `grep` one-liners and heavyweight SIEMs:
+
+- **What it IS:** A deterministic, batch-mode log analyzer (`v0.1.0`) that streams gigabyte-scale logs in constant memory, applies declarative TOML detection rules, persists evidence to SQLite, and serves an offline-first triage UI.
+- **What it is NOT:** It is **not** a distributed SIEM, does **not** run endpoint agents or real-time log tailing, and does **not** fabricate alerts or synthetic metrics.
 
 ---
 
-## Quickstart (Under 10 Minutes)
+## Core Capabilities
+
+- **Memory-Safe Streaming Ingestion (`< 39 MB` RSS on 100 MB logs)**
+  - Reads files line-by-line as binary generators (`iter_parse`), never loading entire logs into memory.
+  - Enforces configurable line-length caps (`max_line_length`) and safe UTF-8 decoding (`errors="replace"`) so corrupted bytes or 100 KB payloads never crash the pipeline or trigger ReDoS.
+  - Built-in pluggable parser registry (`@register_parser`): supports OpenSSH (`auth.log`, both BSD syslog and RFC 3339 timestamps) and nginx/Apache (`combined` & `common` access formats) with automatic format detection.
+
+- **Explainable, Declarative Detection (`TOML` Rules)**
+  - Rules live as data in `logsentinel/detection/rules/*.toml`, not hardcoded `if/elif` chains.
+  - **T1110 (SSH Brute Force):** True per-IP sliding time windows (`collections.deque`) with automatic deduplication of OpenSSH's paired `Invalid user` + `Failed password` lines and automatic severity escalation (`high` → `critical`) if a successful login follows.
+  - **T1190 (SQL Injection / OWASP A03:2021):** Multi-pass URL decoding (`%XX`, `+`, and double-encoding) + lowercasing before matching linear-time regex signatures, while preserving the verbatim raw payload for forensics.
+
+- **Audit-Grade Storage & XSS-Safe Reporting**
+  - Single-node SQLite (`WAL` mode, `PRAGMA foreign_keys = ON`, parameterized SQL only, `SQLITE_LIMIT_LENGTH` & `SQLITE_LIMIT_SQL_LENGTH` bounds).
+  - Generates deterministic **JSON**, **Markdown**, and **self-contained HTML** reports from one shared `ReportContext`.
+  - All attacker-controlled log fields are escaped (`html.escape` in HTML reports, triple-backtick fence neutralization in Markdown, `textContent`-only DOM rendering in the dashboard).
+
+- **Offline-First Analyst Dashboard**
+  - Dark-themed vanilla JS + HTML/CSS SPA served directly by FastAPI with **locally vendored Chart.js (`v4.6.3`)** — no npm, no React build step, no CDN required.
+  - Live **Server-Sent Events (`/alerts/stream`)** with automatic 10-second polling fallback.
+  - Interactive filtering by technique, severity, and source IP, expandable raw-log evidence drawers, MITRE ATT&CK matrix, and in-browser log analysis (`Log Sources` tab).
+
+---
+
+## How It Works
+
+```mermaid
+flowchart LR
+    A["Raw Logs<br/>(auth.log / access.log)"] -->|stream binary lines| B["Pluggable Parsers<br/>(@register_parser)"]
+    B -->|Iterator of LogEvent| C["Detection Engine<br/>(TOML Rules: T1110 & T1190)"]
+    C -->|Alert + Raw Evidence| D[("SQLite Storage<br/>WAL + Parameterized SQL")]
+    D --> E["Report Renderers<br/>(JSON / Markdown / HTML)"]
+    D --> F["FastAPI Backend<br/>(REST + SSE /alerts/stream)"]
+    F --> G["Offline Web Dashboard<br/>(Vanilla JS + Chart.js)"]
+```
+
+- **Pluggable by design:** Adding a new log format takes a single parser class decorated with `@register_parser("name")`. Adding a new detection rule takes a `.toml` file under `logsentinel/detection/rules/`.
+- **Full architecture, SQLite schema, and design trade-offs:** See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+---
+
+## Quickstart (Under 5 Minutes)
+
+### 1. Clone & Install
 
 ```bash
-# 1. Create a virtual environment and install dependencies
+git clone https://github.com/AdityaPrakash12441/sentinel.git
+cd sentinel
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
+```
 
-# 2. Generate a synthetic web access log with injected SQLi payloads (or use tests/fixtures/)
-python3 scripts/gen_bench_log.py --size-mb 5 --out /tmp/sample_web.log --source web --inject-attacks 10 --seed 42
+### 2. Run Analysis on Built-In Realistic Fixtures
 
-# 3. Run end-to-end analysis (parse -> detect -> SQLite -> JSON/Markdown/HTML reports)
-python3 -m logsentinel.cli analyze /tmp/sample_web.log --source web --db data/logsentinel.db --report-dir reports/
+```bash
+# Analyze an OpenSSH brute-force + compromise log
+python3 -m logsentinel.cli analyze tests/fixtures/auth_bruteforce.log \
+  --source auth --db data/logsentinel.db --report-dir reports/
 
-# 4. Also analyze the OpenSSH brute-force fixture
-python3 -m logsentinel.cli analyze tests/fixtures/auth_bruteforce.log --source auth --db data/logsentinel.db --report-dir reports/
+# Analyze a web access log containing SQL injection probes
+python3 -m logsentinel.cli analyze tests/fixtures/access_sqli.log \
+  --source web --db data/logsentinel.db --report-dir reports/
+```
 
-# 5. Open the self-contained HTML report or start the local dashboard
+### 3. Inspect Reports or Launch the Live Dashboard
+
+```bash
+# Open the self-contained offline HTML report
 open reports/report.html
+
+# Or generate a standalone Markdown / JSON report from stored alerts
+python3 -m logsentinel.cli report --db data/logsentinel.db --format md
+
+# Launch the FastAPI dashboard & REST API at http://127.0.0.1:8000
 python3 -m logsentinel.cli serve --db data/logsentinel.db --host 127.0.0.1 --port 8000
 ```
 
-Visit `http://127.0.0.1:8000/` in a browser (works fully offline — Chart.js is vendored locally).
+> **Want to test with synthetic scale?** Generate a 5 MB or 100 MB log with known injected attacks:
+> ```bash
+> python3 scripts/gen_bench_log.py --size-mb 5 --out data/sample_web.log --source web --inject-attacks 10 --seed 42
+> python3 -m logsentinel.cli analyze data/sample_web.log --source web --db data/logsentinel.db --report-dir reports/
+> ```
 
 ---
 
-## Observed CLI, Report, and Dashboard Output
+## Detection Rules & MITRE ATT&CK Mapping
 
-### `logsentinel analyze` Output (`tests/fixtures/auth_bruteforce.log`)
+| Rule ID | Technique | Tactic | Target Log | Detection Logic & Defaults |
+| --- | --- | --- | --- | --- |
+| `T1110-bruteforce` | **T1110** | Credential Access | `auth` (`auth.log`) | Per-IP sliding window (`>= 10` `failed_password` / `invalid_user` events within `300s`). Escalates severity to **`critical`** if `accepted_password` or `accepted_publickey` follows. |
+| `T1190-sqli` | **T1190** | Initial Access (`OWASP A03:2021`) | `web` (`access.log`) | Normalizes URI (double-URL-decode + lowercase) and matches `UNION [ALL] SELECT`, `OR 1=1`, `SLEEP(n)`, `information_schema`, stacked `DROP`/`INSERT`/`UPDATE`/`DELETE`, and `--` / `/*` comments. |
+
+- **Per-IP isolation:** 5 different IPs each failing 3 times in 5 minutes (`tests/fixtures/auth_noisy.log`) produces **0 alerts**.
+- **No OpenSSH double-counting:** Paired `Invalid user X` + `Failed password for invalid user X` lines for the same `(pid, port, username)` count as **1** failure, not 2.
+- **Worked analyst triage examples:** See [docs/TRIAGE_JOURNAL.md](docs/TRIAGE_JOURNAL.md) for real walkthroughs on `auth_bruteforce.log`, `access_sqli.log`, and `auth_noisy.log`.
+
+---
+
+## CLI & REST API Reference
+
+### CLI Commands
+
+- `logsentinel analyze <path> [--source auth|web] [--config config.toml] [--db path] [--report-dir reports/]` — Stream-parse, detect, persist to SQLite, and write `report.json`, `report.md`, and `report.html`.
+- `logsentinel serve [--host 127.0.0.1] [--port 8000] [--db path] [--config config.toml]` — Start the FastAPI API + static dashboard.
+- `logsentinel report [--db path] [--run-id N] [--format json|md|html] [--out FILE]` — Render a report from persisted SQLite data.
+
+### HTTP Endpoints
+
+| Method & Path | Purpose | Security / Validation |
+| --- | --- | --- |
+| `GET /health` | Liveness check (`{"status": "ok"}`) | No DB mutation |
+| `GET /alerts` | Filterable, paginated alert list (`technique`, `severity`, `source_ip`) | Bounds `limit <= 500` (`422` above) |
+| `GET /alerts/{id}` | Full alert detail including `evidence` & `raw_evidence` | Validated `id >= 1`; `404` if absent |
+| `GET /alerts/stream` | Live Server-Sent Events (`: heartbeat` + `event: alert`) | Non-blocking SQLite polling via threadpool |
+| `GET /stats` | Totals by severity, technique, top 10 IPs, and ingestion runs | Aggregated strictly from SQLite |
+| `GET /mitre` | MITRE ATT&CK coverage matrix (`GROUP BY` over `alerts`) | Aggregated strictly from SQLite |
+| `POST /run` | Trigger `parse -> detect -> store` on a local log file | Path resolved and restricted to `api.allowed_roots` (`403` outside) |
+
+---
+
+## Real Observed Output
+
+### CLI Output (`tests/fixtures/auth_bruteforce.log`)
 
 ```text
 LogSentinel Analysis Complete (run_id=1)
   Source   : auth (/Users/adityaprakash/Documents/cyber_sec/tests/fixtures/auth_bruteforce.log)
-  Lines    : total=21 parsed=20 skipped=1
+  Lines    : total=21 parsed=20 skipped=1 malformed=0
   Alerts   : 1 (T1110=1)
   Database : data/logsentinel.db
   Report (json): reports/report.json
@@ -56,23 +166,7 @@ LogSentinel Analysis Complete (run_id=1)
   Report (html): reports/report.html
 ```
 
-### Markdown Report Excerpt (`auth_bruteforce.log` + `access_sqli.log`)
-
-```markdown
-# LogSentinel Security Report
-
-- **Tool:** LogSentinel v0.1.0
-- **Generated At:** `2026-12-17T16:00:00+00:00`
-
-## Executive Summary
-
-- **Total Alerts:** 7
-- **By Severity:** critical=1, high=6, medium=0, low=0
-- **By Technique:** T1190=6, T1110=1
-- **Top Source IPs:** `45.155.205.91` (3), `91.240.118.172` (3), `185.220.101.42` (1)
-```
-
-### Dashboard Layout (Seeded from `auth_bruteforce.log` + `access_sqli.log`)
+### Dashboard Overview (Seeded with `auth_bruteforce.log` + `access_sqli.log`)
 
 ```text
 +--------------------+--------------------------------------------------------------+
@@ -91,68 +185,59 @@ LogSentinel Analysis Complete (run_id=1)
 +--------------------+--------------------------------------------------------------+
 ```
 
-*(Note: A `Settings` tab is intentionally omitted in v1 because no `/config` API endpoint exists; nothing is fabricated.)*
+*(Note: A `Settings` tab is intentionally omitted in v1 because no `/config` API endpoint exists; the UI never displays fabricated configuration or placeholder charts.)*
 
 ---
 
-## Detection Capabilities & MITRE ATT&CK Mapping
+## Performance, Benchmarks & Coverage
 
-| Rule ID | Technique | Tactic | Source Type | Logic & Default Parameters |
-| --- | --- | --- | --- | --- |
-| `T1110-bruteforce` | `T1110` | Credential Access | `auth` | Per-IP sliding window (`>= 10` `failed_password`/`invalid_user` events within `300s`); deduplicates OpenSSH paired invalid-user lines; escalates to `critical` if `accepted_password`/`accepted_publickey` follows. |
-| `T1190-sqli` | `T1190` | Initial Access (`OWASP A03:2021`) | `web` | URL-decodes (up to 2 passes) + lowercases URI, then matches `union\s+(all\s+)?select`, `\bor\s+1\s*=\s*1\b`, `sleep\s*\(\s*\d+\s*\)`, `information_schema`, stacked DML/DDL (`drop`/`insert`/`update`/`delete`), and `--` / `/*` comments. |
+All numbers below come from real local runs on **Apple M1 (16 GB RAM, Python 3.13.7)**:
 
-Rules are defined declaratively in [t1110_bruteforce.toml](file:///Users/adityaprakash/Documents/cyber_sec/logsentinel/detection/rules/t1110_bruteforce.toml) and [t1190_sqli.toml](file:///Users/adityaprakash/Documents/cyber_sec/logsentinel/detection/rules/t1190_sqli.toml), and thresholds can also be overridden via [config.toml](file:///Users/adityaprakash/Documents/cyber_sec/config.toml) or `LOGSENTINEL_*` environment variables.
+- **Automated Test Suite:** **`90 passed`** across unit, fixture, API, SSE, regression, security/XSS, integration, and streaming-memory suites (`python3 -m pytest -v`).
+- **Statement Coverage (`sys.monitoring`):** `90.4%` (`parsers`), `89.7%` (`detection`), `94.2%` (`storage`), `98.1%` (`reporting`), `91.5%` (`api`), **`91.8%` overall**.
+- **100 MB Synthetic Benchmarks (`--seed 42`):**
 
----
+| Benchmark | File Size | Lines | Wall Time | Throughput | Peak RSS | Recall |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| **Web (`T1190`)** | 100.0 MB | 602,949 | 14.60 s | **41,295.3 lines/s** | 38.05 MB | **1.00** (25/25) |
+| **Auth (`T1110`)** | 100.0 MB | 980,639 | 12.84 s | **76,402.0 lines/s** | 37.47 MB | **1.00** (20/20) |
 
-## Architecture Summary
+- **External Dataset Validation ([Security-Gym `exp_7d_brute_v4`](docs/SECURITY_GYM_VALIDATION.md)):**
+  - Exported `804` `auth_log` rows (`401` malicious) from `4,891,541` total DB events (`1.93 GB` SQLite).
+  - LogSentinel flagged **`22` alerts exclusively on the 6 ground-truth attacker IPs** (`0` false alerts on benign IPs), while strict timestamp-window scoring yielded `recall = 0.0` because Security-Gym's DB `timestamp` (`2012-12-30`–`2013-01-06`) was shifted independently of the BSD syslog text inside `raw_line` (`Mar  1` / `Dec  1`). Full analysis in [docs/SECURITY_GYM_VALIDATION.md](docs/SECURITY_GYM_VALIDATION.md).
 
-`log file` → `iter_parse` (pluggable registry, binary line-by-line streaming) → `DetectionEngine.process` (TOML rules) → `Database` (parameterized SQLite with WAL + length limits) → `ReportContext` (`json` / `md` / `html`) & `FastAPI` (`/alerts`, `/stats`, `/mitre`, `/run`, `/alerts/stream`) → vanilla JS dashboard.
+### Reproduce Everything
 
-See [docs/ARCHITECTURE.md](file:///Users/adityaprakash/Documents/cyber_sec/docs/ARCHITECTURE.md) for the full component diagram, technology trade-offs, SQLite schema, and extension points, and [docs/TRIAGE_JOURNAL.md](file:///Users/adityaprakash/Documents/cyber_sec/docs/TRIAGE_JOURNAL.md) for worked analyst triage notes on the test fixtures.
+```bash
+# 1. Run full test suite
+python3 -m pytest -v
 
----
+# 2. Run 100 MB Web & Auth benchmarks
+python3 scripts/gen_bench_log.py --size-mb 100 --out /tmp/bench_web.log --source web --inject-attacks 25 --seed 42
+PYTHONPATH=. python3 benchmarks/bench.py --log /tmp/bench_web.log
 
-## Testing & Benchmarks
-
-- **Test suite:** `84 passed` (`tests/test_foundation.py`, `test_parsers.py`, `test_detection_t1110.py`, `test_detection_t1190.py`, `test_storage.py`, `test_reporting.py`, `test_api.py`, `test_integration.py`, `test_security_inputs.py`, `test_regression.py`, `test_performance.py`).
-- **Statement coverage (`sys.monitoring`):** `90.4%` (`parsers`), `89.7%` (`detection`), `94.2%` (`storage`), `98.1%` (`reporting`), `91.8%` overall.
-- **100 MB benchmarks (Apple M1, Python 3.13.7, `--seed 42`):**
-  - `web` (100.0 MB, 602,949 lines): `14.6009s` (**41,295.3 lines/sec**), `38.047 MB` peak RSS, `25/25` alerts (**recall 1.0**).
-  - `auth` (100.0 MB, 980,639 lines): `12.8352s` (**76,402.0 lines/sec**), `37.469 MB` peak RSS, `20/20` alerts (**recall 1.0**).
-
-Full methodology and module coverage appear in [docs/BENCHMARKS.md](file:///Users/adityaprakash/Documents/cyber_sec/docs/BENCHMARKS.md).
+python3 scripts/gen_bench_log.py --size-mb 100 --out /tmp/bench_auth.log --source auth --inject-attacks 20 --seed 42
+PYTHONPATH=. python3 benchmarks/bench.py --log /tmp/bench_auth.log
+```
 
 ---
 
 ## Known Limitations
 
-- **Batch / offline only:** Analyzes finite log files on demand; does not tail active files or ingest syslog/agent streams in real time.
-- **Signature-based SQLi detection:** `T1190` matches normalized URI regex signatures; it will miss novel SQLi syntax, encrypted/post-body payloads, or second-order injection.
-- **Supported log formats:** Built-in v1 parsers cover Linux OpenSSH `auth.log` and nginx/Apache combined/common access logs only (no Windows Event Logs or cloud audit logs).
-- **Single-node SQLite storage:** Designed for local analyst triage (`WAL` mode + `SQLITE_LIMIT_LENGTH`), not multi-node or high-concurrency SIEM ingestion.
-- **No API authentication in v1:** The local FastAPI server assumes trusted localhost execution (`127.0.0.1` binding and `allowed_roots` path restriction on `POST /run`, with no user login layer).
+- **Offline / Batch Only:** Analyzes finite log files on demand; does not tail live files or accept streaming syslog/agent push in v1.
+- **Signature-Based SQLi Scope:** `T1190` inspects normalized HTTP request URIs/query strings; it does not inspect POST request bodies, encrypted payloads, or novel/obfuscated SQL syntax outside configured signatures.
+- **Auth Brute-Force Scope (`v1`):** `T1110` targets OpenSSH `auth.log` authentication events (`failed_password`, `invalid_user`), not HTTP `401`/`403` login floods or directory scanning in `access.log`.
+- **Supported Sources:** Linux OpenSSH `auth.log` and nginx/Apache combined/common access logs only (no Windows Event Logs or cloud audit logs).
+- **Single-Node Local Tool:** Uses single-file SQLite storage and assumes trusted localhost operation (no user authentication layer on the API; path traversal on `POST /run` is blocked via `allowed_roots`).
 
 ---
 
-## Reproducing Every Number
+## Documentation & Project Map
 
-```bash
-# Full test suite
-python3 -m pytest -v
-
-# Coverage (when pytest-cov is installed)
-python3 -m pytest --cov=logsentinel --cov-report=term-missing
-
-# 100 MB Web benchmark
-python3 scripts/gen_bench_log.py --size-mb 100 --out /tmp/bench_web.log --source web --inject-attacks 25 --seed 42
-PYTHONPATH=. python3 benchmarks/bench.py --log /tmp/bench_web.log
-
-# 100 MB Auth benchmark
-python3 scripts/gen_bench_log.py --size-mb 100 --out /tmp/bench_auth.log --source auth --inject-attacks 20 --seed 42
-PYTHONPATH=. python3 benchmarks/bench.py --log /tmp/bench_auth.log
-
-# Lint
-ruff check .
-```
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — System design, data flow, SQLite schema, and how to add parsers/rules
+- [docs/BENCHMARKS.md](docs/BENCHMARKS.md) — 100 MB throughput/RSS methodology and per-module coverage breakdown
+- [docs/TRIAGE_JOURNAL.md](docs/TRIAGE_JOURNAL.md) — Analyst triage template and 3 worked fixture investigations
+- [docs/SECURITY_GYM_VALIDATION.md](docs/SECURITY_GYM_VALIDATION.md) — HuggingFace `exp_7d_brute_v4` dataset validation findings
+- [docs/FRONTEND_CHECKLIST.md](docs/FRONTEND_CHECKLIST.md) — Manual browser verification checklist
+- [config.toml](config.toml) — Documented runtime configuration defaults (`LOGSENTINEL_*` env overrides supported)
+- [LICENSE](LICENSE) — MIT License

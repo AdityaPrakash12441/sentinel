@@ -1,0 +1,8 @@
+203.0.113.10 - - [17/Dec/2026:11:00:02 +0000] "GET /api/v1/health HTTP/1.1" 200 42 "-" "kube-probe/1.30"
+45.155.205.91 - - [17/Dec/2026:11:01:10 +0000] "GET /login?user=admin%27%20OR%201%3D1%20--&pass=test HTTP/1.1" 403 214 "-" "sqlmap/1.8.4#stable"
+45.155.205.91 - - [17/Dec/2026:11:01:14 +0000] "GET /api/v1/products?id=-1%20UNION%20SELECT%20username,password_hash%20FROM%20users-- HTTP/1.1" 500 548 "-" "sqlmap/1.8.4#stable"
+45.155.205.91 - - [17/Dec/2026:11:01:21 +0000] "GET /api/v1/orders?order_id=1042%20AND%20SLEEP(5)-- HTTP/1.1" 200 128 "-" "sqlmap/1.8.4#stable"
+91.240.118.172 - - [17/Dec/2026:11:02:05 +0000] "GET /search?q=x%27%20UNION%20SELECT%20table_name%20FROM%20information_schema.tables%20-- HTTP/1.1" 500 612 "-" "python-requests/2.32.3"
+91.240.118.172 - - [17/Dec/2026:11:02:11 +0000] "POST /api/v1/users?id=1;%20DROP%20TABLE%20audit_logs;-- HTTP/1.1" 400 192 "-" "python-requests/2.32.3"
+91.240.118.172 - - [17/Dec/2026:11:02:18 +0000] "GET /api/v1/profile?id=1/**/OR/**/1=1/*bypass*/ HTTP/1.1" 403 214 "-" "python-requests/2.32.3"
+203.0.113.10 - - [17/Dec/2026:11:03:00 +0000] "GET /api/v1/products?category=routers HTTP/1.1" 200 4120 "https://shop.example.internal/" "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)"

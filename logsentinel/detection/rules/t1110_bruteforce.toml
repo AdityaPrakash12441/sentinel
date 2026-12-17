@@ -1,0 +1,14 @@
+id = "T1110-bruteforce"
+name = "SSH Brute Force"
+technique_id = "T1110"
+tactic = "Credential Access"
+severity = "high"
+source_types = ["auth"]
+description = "Detects repeated failed authentication attempts from a single source IP within a sliding time window, escalating to critical if followed by a successful login."
+
+[params]
+threshold = 10
+window_seconds = 300
+event_kinds = ["failed_password", "invalid_user"]
+success_kinds = ["accepted_password", "accepted_publickey"]
+escalation_severity = "critical"

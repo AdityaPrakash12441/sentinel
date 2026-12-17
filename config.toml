@@ -1,0 +1,52 @@
+# LogSentinel Configuration
+# Environment overrides use LOGSENTINEL_<SECTION>__<KEY>, e.g.:
+#   LOGSENTINEL_STORAGE__DB_PATH=/tmp/ls.db
+#   LOGSENTINEL_DETECTION__BRUTE_FORCE__THRESHOLD=5
+
+[general]
+# Minimum log severity emitted to stderr ("DEBUG" | "INFO" | "WARNING" | "ERROR" | "CRITICAL")
+log_level = "INFO"
+# Structured stderr format ("text" | "json")
+log_format = "text"
+# BSD syslog (OpenSSH auth.log) omits the year; omit/comment to default to current UTC year.
+# year_hint = 2026
+# Maximum single log line length (bytes) before skipping as malformed (ReDoS/memory guardrail)
+max_line_length = 16384
+
+[storage]
+# Path to the single-node SQLite database shared by CLI and API
+db_path = "data/logsentinel.db"
+
+[detection]
+# Directory containing declarative *.toml detection rules
+rules_dir = "logsentinel/detection/rules"
+
+[detection.brute_force]
+# Enable T1110 sliding-window SSH brute-force detection
+enabled = true
+# Minimum failed-auth events per source IP inside window_seconds to trigger an alert
+threshold = 10
+# Sliding window duration in seconds (default: 300 = 5 minutes)
+window_seconds = 300
+# Escalate severity to critical if a successful login follows the failure burst
+escalate_on_success = true
+
+[detection.sqli]
+# Enable T1190 HTTP URI SQL injection signature detection
+enabled = true
+
+[reporting]
+# Default output directory for `logsentinel analyze` generated reports
+output_dir = "reports"
+# Default report formats written by `logsentinel analyze`
+default_formats = ["json", "markdown", "html"]
+
+[api]
+# Bind host for `logsentinel serve` (localhost by default; no auth layer in v1)
+host = "127.0.0.1"
+# Bind port for `logsentinel serve`
+port = 8000
+# Allowed filesystem roots for POST /run log ingestion (prevents path traversal)
+allowed_roots = ["."]
+# Allowed CORS origins for the browser dashboard
+cors_origins = ["http://127.0.0.1:8000", "http://localhost:8000"]

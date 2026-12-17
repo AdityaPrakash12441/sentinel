@@ -1,0 +1,19 @@
+{
+  "dataset": "exp_7d_brute_v4",
+  "source": "auth_log",
+  "auth_log_events": 804,
+  "malicious_events": 401,
+  "lines_parsed": 448,
+  "lines_skipped": 356,
+  "alerts_total": 22,
+  "alerts_tp": 0,
+  "alerts_fp": 22,
+  "truth_events_covered": 0,
+  "recall": 0.0,
+  "precision": 0.0,
+  "lines_per_sec": 48701.7,
+  "peak_mb": 37.016,
+  "window_seconds": 300,
+  "threshold": 10,
+  "elapsed_seconds": 0.017
+}

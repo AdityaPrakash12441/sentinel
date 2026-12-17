@@ -1,0 +1,18 @@
+id = "T1190-sqli"
+name = "Web SQL Injection Probe"
+technique_id = "T1190"
+tactic = "Initial Access"
+severity = "high"
+owasp = "A03:2021"
+source_types = ["web"]
+description = "Detects SQL injection signature patterns in normalized HTTP request URIs and query strings."
+
+[params]
+signatures = [
+  "union\\s+(all\\s+)?select",
+  "\\bor\\s+1\\s*=\\s*1\\b",
+  "sleep\\s*\\(\\s*\\d+\\s*\\)",
+  "information_schema",
+  "(?:'|;)\\s*;?\\s*(drop|insert|update|delete)\\s+",
+  "(--|/\\*).*",
+]

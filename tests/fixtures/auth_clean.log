@@ -1,0 +1,13 @@
+Dec 17 08:12:04 prod-bastion-01 systemd-logind[842]: New session 142 of user ops.
+Dec 17 08:12:04 prod-bastion-01 sshd[11801]: Accepted publickey for ops from 10.10.4.22 port 52418 ssh2: ED25519 SHA256:9xK3mP2vQ8rL1nT4yW7zB5cN6dF0gH2jK4mP8qR1sT3
+Dec 17 08:12:04 prod-bastion-01 sshd[11801]: pam_unix(sshd:session): session opened for user ops(uid=1001) by ops(uid=0)
+Dec 17 08:15:01 prod-bastion-01 CRON[11844]: pam_unix(cron:session): session opened for user root(uid=0) by (uid=0)
+Dec 17 08:15:02 prod-bastion-01 CRON[11844]: pam_unix(cron:session): session closed for user root
+Dec 17 08:22:31 prod-bastion-01 sshd[11801]: Received disconnect from 10.10.4.22 port 52418:11: disconnected by user
+Dec 17 08:22:31 prod-bastion-01 sshd[11801]: Disconnected from user ops 10.10.4.22 port 52418
+Dec 17 08:22:31 prod-bastion-01 sshd[11801]: pam_unix(sshd:session): session closed for user ops
+Dec 17 09:04:11 prod-bastion-01 sshd[12095]: Failed password for deploy from 10.10.4.30 port 49112 ssh2
+Dec 17 09:04:18 prod-bastion-01 sshd[12095]: Accepted publickey for deploy from 10.10.4.30 port 49112 ssh2: ED25519 SHA256:4aB7cD9eF1gH3iJ5kL7mN9oP1qR3sT5uV7wX9yZ1aB3
+Dec 17 09:04:18 prod-bastion-01 sshd[12095]: pam_unix(sshd:session): session opened for user deploy(uid=1002) by deploy(uid=0)
+Dec 17 09:18:45 prod-bastion-01 sshd[12210]: Accepted password for ci-runner from 10.10.8.15 port 38820 ssh2
+Dec 17 09:19:12 prod-bastion-01 sshd[12210]: Disconnected from user ci-runner 10.10.8.15 port 38820

@@ -1,0 +1,21 @@
+Dec 17 02:10:15 prod-bastion-01 sshd[20101]: Accepted publickey for ops from 10.10.4.22 port 51002 ssh2: ED25519 SHA256:9xK3mP2vQ8rL1nT4yW7zB5cN6dF0gH2jK4mP8qR1sT3
+Dec 17 02:11:05 prod-bastion-01 sshd[20140]: Failed password for root from 185.220.101.42 port 59100 ssh2
+Dec 17 02:11:16 prod-bastion-01 sshd[20142]: Failed password for root from 185.220.101.42 port 59112 ssh2
+Dec 17 02:11:28 prod-bastion-01 sshd[20145]: Invalid user admin from 185.220.101.42 port 59125
+Dec 17 02:11:28 prod-bastion-01 sshd[20145]: Failed password for invalid user admin from 185.220.101.42 port 59125 ssh2
+Dec 17 02:11:39 prod-bastion-01 sshd[20148]: Failed password for invalid user admin from 185.220.101.42 port 59140 ssh2
+Dec 17 02:11:51 prod-bastion-01 sshd[20151]: Invalid user postgres from 185.220.101.42 port 59155
+Dec 17 02:11:51 prod-bastion-01 sshd[20151]: Failed password for invalid user postgres from 185.220.101.42 port 59155 ssh2
+Dec 17 02:12:03 prod-bastion-01 sshd[20155]: Failed password for ubuntu from 185.220.101.42 port 59171 ssh2
+Dec 17 02:12:14 prod-bastion-01 sshd[20158]: Failed password for ubuntu from 185.220.101.42 port 59183 ssh2
+Dec 17 02:12:25 prod-bastion-01 sshd[20162]: Failed password for deploy from 185.220.101.42 port 59199 ssh2
+Dec 17 02:12:36 prod-bastion-01 sshd[20166]: Failed password for deploy from 185.220.101.42 port 59214 ssh2
+Dec 17 02:12:47 prod-bastion-01 sshd[20170]: Invalid user oracle from 185.220.101.42 port 59230
+Dec 17 02:12:47 prod-bastion-01 sshd[20170]: Failed password for invalid user oracle from 185.220.101.42 port 59230 ssh2
+Dec 17 02:12:58 prod-bastion-01 sshd[20174]: Failed password for root from 185.220.101.42 port 59245 ssh2
+Dec 17 02:13:09 prod-bastion-01 sshd[20178]: Failed password for root from 185.220.101.42 port 59260 ssh2
+Dec 17 02:13:21 prod-bastion-01 sshd[20182]: Failed password for deploy from 185.220.101.42 port 59275 ssh2
+Dec 17 02:13:34 prod-bastion-01 sshd[20186]: Failed password for deploy from 185.220.101.42 port 59291 ssh2
+Dec 17 02:13:49 prod-bastion-01 sshd[20190]: Failed password for deploy from 185.220.101.42 port 59308 ssh2
+Dec 17 02:14:02 prod-bastion-01 sshd[20195]: Accepted password for deploy from 185.220.101.42 port 59844 ssh2
+Dec 17 02:14:02 prod-bastion-01 sshd[20195]: pam_unix(sshd:session): session opened for user deploy(uid=1002) by deploy(uid=0)

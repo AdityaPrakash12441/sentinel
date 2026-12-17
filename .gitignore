@@ -1,0 +1,33 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+build/
+dist/
+.venv/
+venv/
+
+# Testing & linting
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+coverage.xml
+
+# Runtime data, reports & benchmark artifacts
+data/
+reports/
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+bench_*.log
+*.truth.json
+
+# OS / Editor / Agent Runtime
+.DS_Store
+.vscode/
+.idea/
+.github/modernize/
